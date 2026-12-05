@@ -35,6 +35,8 @@ let client
 let authenticated = false
 let dashboardRow = null
 let authEpoch = 0
+// One cache-busting version per portal document, stable during F/UP and detail work.
+const dashboardLoadVersion = Date.now().toString(36)
 
 function setStatus(message, isError = false) {
   status.textContent = message
@@ -60,10 +62,15 @@ function isDashboardRow(row) {
       /^\/hrcomp-delivery-pages(?:\/(?:index\.html|delivery\.html)?)?$/.test(url.pathname)
   } catch { return false }
 }
+function dashboardUrl(row) {
+  const url = new URL(row.web_url)
+  url.searchParams.set('_portal_v', dashboardLoadVersion)
+  return url
+}
 function openModule(row) {
   if (!authenticated) { showLogin('로그인 세션이 종료되었습니다.'); return }
   let url
-  try { url = new URL(row.web_url) } catch { setStatus('등록된 WEB 주소가 올바르지 않습니다.', true); return }
+  try { url = isDashboardRow(row) ? dashboardUrl(row) : new URL(row.web_url) } catch { setStatus('등록된 WEB 주소가 올바르지 않습니다.', true); return }
   if (url.protocol !== 'https:') { setStatus('HTTPS 주소만 실행할 수 있습니다.', true); return }
   const tabName = 'hrcomp_erp_' + String(row.menu_code).replace(/[^a-zA-Z0-9_]/g, '_')
   const tab = window.open(url.href, tabName)
@@ -79,7 +86,7 @@ function clearDashboard(message) {
 }
 function showDashboard() {
   if (!authenticated || !dashboardRow || dashboardRow.web_enabled_yn !== 'Y') return
-  const url = new URL(dashboardRow.web_url)
+  const url = dashboardUrl(dashboardRow)
   dashboardPlaceholder.hidden = true
   dashboardFrame.hidden = false
   dashboardMenu.setAttribute('aria-current', 'page')
