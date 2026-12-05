@@ -1,14 +1,9 @@
-HR COMP ERP Portal V1.3 — Dashboard 캐시 우회
+HR COMP ERP Portal V1.5 — 중복 Dashboard 상단 영역 정리
 
-대상: hrcomp-admin/hrcomp-erp-portal (기존 V1.1 기준)
-1. index.html 및 js/portal.js 백업 후 동일 경로에 교체
-2. 포탈만 배포 (delivery, DB, RPC, COMMON, CSS 수정 없음)
-3. 포탈을 종료 후 재실행. 필요 시 새 버전 포탈 직접 접속:
-   https://hrcomp-admin.github.io/hrcomp-erp-portal/?v=20261205-4
-
-포탈 문서가 로딩될 때마다 Dashboard 주소에 _portal_v 값을 부여합니다.
-동일 포탈 문서에서 Dashboard 메뉴를 다시 눌러도 iframe 주소가 같으므로 상세조회/F/UP 화면이 초기화되지 않습니다.
-Dashboard 새 탭 열기에도 같은 버전값을 적용하며, 나머지 모듈 URL은 수정하지 않습니다.
-권한 있는 기존 DB 메뉴 URL만 사용하는 원칙을 유지합니다.
-기존 URL의 다른 query parameter 및 fragment는 보존합니다.
-주의: 실제 로그인 및 운영 브라우저 렌더링은 배포 후 확인해야 합니다.
+V1.4 기반, V1.3에서 바로 적용 가능.
+index.html 및 js/portal.js를 동일 경로에 교체하고 포탈만 배포하십시오.
+좌측 Dashboard 메뉴 및 iframe 안의 업무 Dashboard 제목/새로고침은 유지합니다.
+우측 포탈의 중복 Dashboard 제목 및 새 탭 열기 버튼을 제거합니다.
+좌측 메뉴가 펼쳐져 있으면 상단 toolbar 전체 숨김, 접혀 있으면 메뉴 복원 버튼만 표시합니다.
+캐시 우회, 인증/권한, 타 업무 모듈 독립 실행 유지. CSS, delivery, COMMON, DB 변경 없음.
+실제 운영 화면은 배포 후 확인 필요.

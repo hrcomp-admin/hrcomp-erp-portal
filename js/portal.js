@@ -25,11 +25,11 @@ const openedTabs = new Map()
 const content = document.querySelector('#portal-content')
 const workspace = document.querySelector('.portal-workspace')
 const dashboardMenu = document.querySelector('#dashboard-menu')
-const dashboardOpenTab = document.querySelector('#dashboard-open-tab')
 const dashboardFrame = document.querySelector('#dashboard-frame')
 const dashboardPlaceholder = document.querySelector('#dashboard-placeholder')
 const sidebarCollapse = document.querySelector('#sidebar-collapse')
 const sidebarExpand = document.querySelector('#sidebar-expand')
+const workspaceToolbar = document.querySelector('.workspace-toolbar')
 const mobile = window.matchMedia('(max-width: 700px)')
 let client
 let authenticated = false
@@ -44,6 +44,7 @@ function setStatus(message, isError = false) {
 }
 function setSidebarCollapsed(collapsed) {
   workspace.classList.toggle('sidebar-collapsed', collapsed)
+  workspaceToolbar.hidden = !collapsed
   sidebarExpand.hidden = !collapsed
   sidebarExpand.setAttribute('aria-expanded', String(!collapsed))
 }
@@ -97,12 +98,10 @@ function showDashboard() {
 function setDashboard(row) {
   dashboardRow = row && row.web_enabled_yn === 'Y' ? row : null
   dashboardMenu.disabled = !dashboardRow
-  dashboardOpenTab.disabled = !dashboardRow
   if (dashboardRow) showDashboard()
   else clearDashboard('접근 가능한 Dashboard가 없습니다.')
 }
 dashboardMenu.addEventListener('click', showDashboard)
-dashboardOpenTab.addEventListener('click', () => { if (dashboardRow) openModule(dashboardRow) })
 // Existing delivery uses window.close(), which cannot close a nested iframe.
 // Adapt only this close action in the trusted same-origin embedded view.
 // Do not alter delivery or common_v2 source, CSS, or other actions.
@@ -133,7 +132,6 @@ function showLogin(message = '') {
   authenticated = false
   dashboardRow = null
   dashboardMenu.disabled = true
-  dashboardOpenTab.disabled = true
   clearDashboard('Dashboard를 준비하고 있습니다.')
   root.replaceChildren()
   content.hidden = true
