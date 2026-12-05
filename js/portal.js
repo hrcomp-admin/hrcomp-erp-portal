@@ -24,7 +24,6 @@ const userLabel = document.querySelector('#user-label')
 const openedTabs = new Map()
 const content = document.querySelector('#portal-content')
 const workspace = document.querySelector('.portal-workspace')
-const dashboardMenu = document.querySelector('#dashboard-menu')
 const dashboardFrame = document.querySelector('#dashboard-frame')
 const dashboardPlaceholder = document.querySelector('#dashboard-placeholder')
 const sidebarCollapse = document.querySelector('#sidebar-collapse')
@@ -81,7 +80,6 @@ function openModule(row) {
 function clearDashboard(message) {
   dashboardFrame.hidden = true
   dashboardFrame.removeAttribute('src')
-  dashboardMenu.removeAttribute('aria-current')
   dashboardPlaceholder.textContent = message
   dashboardPlaceholder.hidden = false
 }
@@ -90,40 +88,15 @@ function showDashboard() {
   const url = dashboardUrl(dashboardRow)
   dashboardPlaceholder.hidden = true
   dashboardFrame.hidden = false
-  dashboardMenu.setAttribute('aria-current', 'page')
-  // Clicking Dashboard again must not discard an in-progress F/UP edit.
+  // Preserve the active iframe when the same authorized URL is assigned again.
   if (dashboardFrame.getAttribute('src') !== url.href) dashboardFrame.src = url.href
   if (mobile.matches) setSidebarCollapsed(true)
 }
 function setDashboard(row) {
   dashboardRow = row && row.web_enabled_yn === 'Y' ? row : null
-  dashboardMenu.disabled = !dashboardRow
   if (dashboardRow) showDashboard()
   else clearDashboard('접근 가능한 Dashboard가 없습니다.')
 }
-dashboardMenu.addEventListener('click', showDashboard)
-// Existing delivery uses window.close(), which cannot close a nested iframe.
-// Adapt only this close action in the trusted same-origin embedded view.
-// Do not alter delivery or common_v2 source, CSS, or other actions.
-dashboardFrame.addEventListener('load', () => {
-  if (!authenticated || !dashboardRow || dashboardFrame.hidden) return
-  try {
-    if (dashboardFrame.contentWindow.location.origin !== location.origin) return
-    const doc = dashboardFrame.contentDocument
-    if (!doc || doc.documentElement.dataset.portalCloseBound === '1') return
-    doc.documentElement.dataset.portalCloseBound = '1'
-    doc.addEventListener('click', event => {
-      const target = event.target instanceof doc.defaultView.Element ? event.target : null
-      if (!target?.closest('button[data-action="close"]')) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      clearDashboard('Dashboard가 닫혔습니다. 왼쪽 Dashboard 메뉴를 선택하면 다시 열립니다.')
-      setSidebarCollapsed(false)
-      dashboardMenu.focus()
-    }, true)
-  } catch { /* Cross-origin preview: standalone open remains available. */ }
-})
-
 function emailFallbackEnabled() {
   return new URLSearchParams(location.search).get('login') === 'email'
 }
@@ -131,7 +104,6 @@ function showLogin(message = '') {
   authEpoch += 1
   authenticated = false
   dashboardRow = null
-  dashboardMenu.disabled = true
   clearDashboard('Dashboard를 준비하고 있습니다.')
   root.replaceChildren()
   content.hidden = true
