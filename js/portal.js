@@ -1,7 +1,5 @@
-// HR COMP WEB ERP 통합 포털 V2 — Supabase Auth + DB 메뉴
-// 기존 업무별 고정 탭 이름을 유지합니다.
+// HR COMP WEB ERP 통합 포털 — 기존 인증/DB 메뉴 + 독립 delivery Dashboard 표시
 window.name = 'hrcomp_erp_portal'
-// 비밀번호관리의 복귀 요청에만 응답합니다. 메뉴 실행/탭 관리에는 영향이 없습니다.
 if (typeof BroadcastChannel !== 'undefined') {
   const portalReturnChannel = new BroadcastChannel('hrcomp_erp_portal_return')
   portalReturnChannel.onmessage = event => {
@@ -10,7 +8,7 @@ if (typeof BroadcastChannel !== 'undefined') {
     if (type === 'FIND_PORTAL') {
       portalReturnChannel.postMessage({ type: 'PORTAL_PRESENT', requestId })
     } else if (type === 'FOCUS_PORTAL') {
-      window.focus() // 브라우저 정책에 따라 탭 활성화가 제한될 수 있습니다.
+      window.focus()
     }
   }
 }
@@ -24,28 +22,115 @@ const logoutButton = document.querySelector('#logout-button')
 const passwordChangeButton = document.querySelector('#password-change-button')
 const userLabel = document.querySelector('#user-label')
 const openedTabs = new Map()
+const content = document.querySelector('#portal-content')
+const workspace = document.querySelector('.portal-workspace')
+const dashboardMenu = document.querySelector('#dashboard-menu')
+const dashboardOpenTab = document.querySelector('#dashboard-open-tab')
+const dashboardFrame = document.querySelector('#dashboard-frame')
+const dashboardPlaceholder = document.querySelector('#dashboard-placeholder')
+const sidebarCollapse = document.querySelector('#sidebar-collapse')
+const sidebarExpand = document.querySelector('#sidebar-expand')
+const mobile = window.matchMedia('(max-width: 700px)')
 let client
 let authenticated = false
+let dashboardRow = null
+let authEpoch = 0
 
 function setStatus(message, isError = false) {
   status.textContent = message
   status.classList.toggle('error', isError)
 }
-function updateMode() {
-  const mode = document.querySelector('#mode')
-  if (mode) mode.textContent = ''
+function setSidebarCollapsed(collapsed) {
+  workspace.classList.toggle('sidebar-collapsed', collapsed)
+  sidebarExpand.hidden = !collapsed
+  sidebarExpand.setAttribute('aria-expanded', String(!collapsed))
 }
-window.addEventListener('resize', updateMode)
-updateMode()
+sidebarCollapse.addEventListener('click', () => { setSidebarCollapsed(true); sidebarExpand.focus() })
+sidebarExpand.addEventListener('click', () => { setSidebarCollapsed(false); sidebarCollapse.focus() })
+mobile.addEventListener('change', event => setSidebarCollapsed(event.matches))
+setSidebarCollapsed(mobile.matches)
+
+// The existing DB-authorized delivery row is the only allowed iframe source.
+// Do not hard-code a permission or load a default URL before menu authorization.
+function isDashboardRow(row) {
+  try {
+    const url = new URL(row.web_url)
+    return url.origin === 'https://hrcomp-admin.github.io' &&
+      !url.username && !url.password &&
+      /^\/hrcomp-delivery-pages(?:\/(?:index\.html|delivery\.html)?)?$/.test(url.pathname)
+  } catch { return false }
+}
+function openModule(row) {
+  if (!authenticated) { showLogin('로그인 세션이 종료되었습니다.'); return }
+  let url
+  try { url = new URL(row.web_url) } catch { setStatus('등록된 WEB 주소가 올바르지 않습니다.', true); return }
+  if (url.protocol !== 'https:') { setStatus('HTTPS 주소만 실행할 수 있습니다.', true); return }
+  const tabName = 'hrcomp_erp_' + String(row.menu_code).replace(/[^a-zA-Z0-9_]/g, '_')
+  const tab = window.open(url.href, tabName)
+  if (tab) { openedTabs.set(tabName, tab); tab.focus(); setStatus('') }
+  else setStatus('팝업이 차단되었습니다. 브라우저의 새 탭 허용 설정을 확인하십시오.', true)
+}
+function clearDashboard(message) {
+  dashboardFrame.hidden = true
+  dashboardFrame.removeAttribute('src')
+  dashboardMenu.removeAttribute('aria-current')
+  dashboardPlaceholder.textContent = message
+  dashboardPlaceholder.hidden = false
+}
+function showDashboard() {
+  if (!authenticated || !dashboardRow || dashboardRow.web_enabled_yn !== 'Y') return
+  const url = new URL(dashboardRow.web_url)
+  dashboardPlaceholder.hidden = true
+  dashboardFrame.hidden = false
+  dashboardMenu.setAttribute('aria-current', 'page')
+  // Clicking Dashboard again must not discard an in-progress F/UP edit.
+  if (dashboardFrame.getAttribute('src') !== url.href) dashboardFrame.src = url.href
+  if (mobile.matches) setSidebarCollapsed(true)
+}
+function setDashboard(row) {
+  dashboardRow = row && row.web_enabled_yn === 'Y' ? row : null
+  dashboardMenu.disabled = !dashboardRow
+  dashboardOpenTab.disabled = !dashboardRow
+  if (dashboardRow) showDashboard()
+  else clearDashboard('접근 가능한 Dashboard가 없습니다.')
+}
+dashboardMenu.addEventListener('click', showDashboard)
+dashboardOpenTab.addEventListener('click', () => { if (dashboardRow) openModule(dashboardRow) })
+// Existing delivery uses window.close(), which cannot close a nested iframe.
+// Adapt only this close action in the trusted same-origin embedded view.
+// Do not alter delivery or common_v2 source, CSS, or other actions.
+dashboardFrame.addEventListener('load', () => {
+  if (!authenticated || !dashboardRow || dashboardFrame.hidden) return
+  try {
+    if (dashboardFrame.contentWindow.location.origin !== location.origin) return
+    const doc = dashboardFrame.contentDocument
+    if (!doc || doc.documentElement.dataset.portalCloseBound === '1') return
+    doc.documentElement.dataset.portalCloseBound = '1'
+    doc.addEventListener('click', event => {
+      const target = event.target instanceof doc.defaultView.Element ? event.target : null
+      if (!target?.closest('button[data-action="close"]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      clearDashboard('Dashboard가 닫혔습니다. 왼쪽 Dashboard 메뉴를 선택하면 다시 열립니다.')
+      setSidebarCollapsed(false)
+      dashboardMenu.focus()
+    }, true)
+  } catch { /* Cross-origin preview: standalone open remains available. */ }
+})
 
 function emailFallbackEnabled() {
   return new URLSearchParams(location.search).get('login') === 'email'
 }
-
 function showLogin(message = '') {
+  authEpoch += 1
   authenticated = false
+  dashboardRow = null
+  dashboardMenu.disabled = true
+  dashboardOpenTab.disabled = true
+  clearDashboard('Dashboard를 준비하고 있습니다.')
   root.replaceChildren()
-  document.querySelector('#portal-content').hidden = true
+  content.hidden = true
+  document.body.classList.remove('portal-ready')
   logoutButton.hidden = true
   passwordChangeButton.hidden = true
   userLabel.textContent = ''
@@ -110,21 +195,23 @@ function showLogin(message = '') {
 function renderMenus(rows) {
   root.replaceChildren()
   const grouped = new Map()
-  for (const row of rows) {
-    if (!row.web_group || !row.web_url) continue
+  const permittedRows = rows.filter(row => row.web_group && row.web_url)
+  const deliveryRow = permittedRows.find(row => isDashboardRow(row) && row.web_enabled_yn === 'Y')
+  for (const row of permittedRows) {
+    if (row === deliveryRow) continue // Dashboard top-level entry replaces the same existing delivery row.
     if (!grouped.has(row.web_group)) grouped.set(row.web_group, [])
     grouped.get(row.web_group).push(row)
   }
-  // 그룹 순서는 현행 포털 순서로 유지; 새로운 그룹은 뒤에 표시합니다.
   const order = ['영업관리', '재고관리', '구매관리', '대금·마감', '기준정보', '운영·경영', '시스템관리']
   const names = [...grouped.keys()].sort((a,b) => {
     const ai = order.indexOf(a), bi = order.indexOf(b)
     return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi) || a.localeCompare(b, 'ko')
   })
   for (const groupName of names) {
-    const section = document.createElement('section')
+    const section = document.createElement('details')
     section.className = 'group'
-    const heading = document.createElement('h3')
+    section.open = groupName === names[0]
+    const heading = document.createElement('summary')
     heading.textContent = groupName
     section.append(heading)
     const list = document.createElement('div')
@@ -141,18 +228,11 @@ function renderMenus(rows) {
       label.textContent = row.menu_name
       const state = document.createElement('span')
       state.className = 'status'
-      state.textContent = enabled ? '열기 ↗' : '준비 중'
+      state.textContent = enabled ? '↗' : '준비 중'
       el.append(label, state)
       if (enabled) el.addEventListener('click', () => {
-        if (!authenticated) { showLogin('로그인 세션이 종료되었습니다.'); return }
-        // DB URL은 개발자가 등록한 신뢰된 HTTPS 주소만 실행합니다.
-        let url
-        try { url = new URL(row.web_url) } catch { setStatus('등록된 WEB 주소가 올바르지 않습니다.', true); return }
-        if (url.protocol !== 'https:') { setStatus('HTTPS 주소만 실행할 수 있습니다.', true); return }
-        const tabName = 'hrcomp_erp_' + String(row.menu_code).replace(/[^a-zA-Z0-9_]/g, '_')
-        const tab = window.open(url.href, tabName)
-        if (tab) { openedTabs.set(tabName, tab); tab.focus() }
-        else setStatus('팝업이 차단되었습니다. 브라우저의 새 탭 허용 설정을 확인하십시오.', true)
+        openModule(row)
+        if (mobile.matches) setSidebarCollapsed(true)
       })
       list.append(el)
     }
@@ -160,19 +240,23 @@ function renderMenus(rows) {
     root.append(section)
   }
   setStatus(rows.length ? '' : '접근 가능한 WEB 업무 메뉴가 없습니다.')
+  setDashboard(deliveryRow)
 }
 
 async function loadPortal() {
+  const epoch = ++authEpoch
   const { data: { user }, error: userError } = await client.auth.getUser()
+  if (epoch !== authEpoch) return
   if (userError || !user) { showLogin(); return }
   const { data, error } = await client.rpc('rpc_web_portal_menu_query')
+  if (epoch !== authEpoch) return
   if (error) throw error
   authenticated = true
   authPanel.hidden = true
-  document.querySelector('#portal-content').hidden = false
+  content.hidden = false
+  document.body.classList.add('portal-ready')
   logoutButton.hidden = false
   passwordChangeButton.hidden = false
-  // 인증된 Auth 사용자와 연결된 사원만 표시합니다. 이메일은 노출하지 않습니다.
   userLabel.textContent = ''
   const { data: employee, error: employeeError } = await client
     .from('md_employee')
@@ -180,12 +264,12 @@ async function loadPortal() {
     .eq('auth_user_id', user.id)
     .eq('active_yn', 'Y')
     .maybeSingle()
+  if (epoch !== authEpoch || !authenticated) return
   if (employeeError) {
     console.warn('Portal employee label:', employeeError.message)
   } else if (employee) {
     userLabel.textContent = [employee.emp_no, employee.emp_name].filter(Boolean).join('-')
   }
-  // RPC 결과에 WEB 전용 활성화 컬럼이 없으면 잘못된 실행을 막기 위해 비활성으로 표시합니다.
   renderMenus(data || [])
 }
 
@@ -223,7 +307,6 @@ async function initialize() {
   client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   })
-  // 다른 탭에서 로그아웃한 경우 포털을 잠급니다.
   client.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') showLogin('로그인 세션이 종료되었습니다.')
   })

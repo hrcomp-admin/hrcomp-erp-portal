@@ -1,4 +1,37 @@
-<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123d63"><title>HR COMP | WEB ERP</title><link rel="stylesheet" href="./css/portal.css"></head>
-<body><header class="top"><div class="top-inner"><div><h1>WEB ERP 통합 메뉴</h1><p>PC · 모바일 공통 업무 포털</p></div><div class="top-right"><div class="legend header-legend"><span class="dot"></span> WEB 사용 가능 <span class="dot off"></span> 준비 중</div><span id="user-label"></span><button id="password-change-button" hidden type="button">비밀번호 변경</button><button id="logout-button" hidden type="button">로그아웃</button></div></div></header>
-<main><div id="portal-status" role="status" aria-live="polite"></div><section id="auth-panel"></section><div id="portal-content" hidden><section class="intro"><h2>업무 메뉴</h2></section><div id="groups" class="groups"></div></div></main>
-<script type="module" src="./js/portal.js"></script></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123d63">
+  <title>HR COMP | WEB ERP</title>
+  <link rel="stylesheet" href="./css/portal.css">
+  <link rel="stylesheet" href="./css/portal-dashboard.css">
+</head>
+<body>
+<header class="top"><div class="top-inner"><div><h1>HR COMP WEB ERP</h1><p>PC · 모바일 공통 업무 포털</p></div><div class="top-right"><span id="user-label"></span><button id="password-change-button" hidden type="button">비밀번호 변경</button><button id="logout-button" hidden type="button">로그아웃</button></div></div></header>
+<main id="portal-main">
+  <div id="portal-status" role="status" aria-live="polite"></div>
+  <section id="auth-panel"></section>
+  <div id="portal-content" hidden>
+    <div class="portal-workspace">
+      <aside id="portal-sidebar" aria-label="업무 메뉴">
+        <div class="sidebar-heading"><h2>업무 메뉴</h2><button id="sidebar-collapse" type="button" aria-label="업무 메뉴 접기" title="업무 메뉴 접기">‹</button></div>
+        <button id="dashboard-menu" type="button" class="dashboard-menu" disabled>Dashboard</button>
+        <nav id="groups" class="groups" aria-label="업무별 메뉴"></nav>
+      </aside>
+      <section class="dashboard-workspace" aria-label="Dashboard">
+        <div class="workspace-toolbar">
+          <button id="sidebar-expand" type="button" aria-controls="portal-sidebar" aria-expanded="true" hidden>☰ 메뉴</button>
+          <h2>Dashboard</h2>
+          <div class="workspace-actions"><button id="dashboard-open-tab" type="button" disabled>새 탭에서 열기 ↗</button></div>
+        </div>
+        <div id="dashboard-placeholder" role="status">Dashboard를 준비하고 있습니다.</div>
+        <iframe id="dashboard-frame" title="Dashboard - 고객납기관리" hidden></iframe>
+      </section>
+    </div>
+  </div>
+</main>
+<script type="module" src="./js/portal.js"></script>
+</body>
+</html>
