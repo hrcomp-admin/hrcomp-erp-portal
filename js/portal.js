@@ -1,4 +1,4 @@
-// HR COMP WEB ERP 통합 포털 — 기존 인증/DB 메뉴 + 독립 delivery Dashboard 표시
+// HR COMP WEB ERP 통합 포털 — 기존 인증/DB 메뉴 + 업무·경영 Dashboard 통합 표시
 window.name = 'hrcomp_erp_portal'
 if (typeof BroadcastChannel !== 'undefined') {
   const portalReturnChannel = new BroadcastChannel('hrcomp_erp_portal_return')
@@ -24,7 +24,12 @@ const userLabel = document.querySelector('#user-label')
 const openedTabs = new Map()
 const content = document.querySelector('#portal-content')
 const workspace = document.querySelector('.portal-workspace')
-const dashboardFrame = document.querySelector('#dashboard-frame')
+const dashboardFrames = document.querySelector('#dashboard-frames')
+const dashboardDefinitions = [
+  { key: 'operation', code: 'btnTrnCstOrderStatus', label: '업무 Dashboard', modules: ['odashboard', 'delivery', 'sdashboard'] },
+  { key: 'management', code: 'btnDashboard', label: '경영 Dashboard', modules: ['mdashboard', 'dashboard'] },
+]
+const frameByKey = new Map(dashboardDefinitions.map(d => [d.key, document.querySelector(`#dashboard-${d.key}-frame`)]))
 const dashboardPlaceholder = document.querySelector('#dashboard-placeholder')
 const sidebarCollapse = document.querySelector('#sidebar-collapse')
 const sidebarExpand = document.querySelector('#sidebar-expand')
@@ -32,7 +37,9 @@ const workspaceToolbar = document.querySelector('.workspace-toolbar')
 const mobile = window.matchMedia('(max-width: 700px)')
 let client
 let authenticated = false
-let dashboardRow = null
+let dashboardRows = new Map()
+let selectedDashboards = new Set()
+const dashboardChoices = new Map()
 let authEpoch = 0
 // One cache-busting version per portal document, stable during F/UP and detail work.
 const dashboardLoadVersion = Date.now().toString(36)
@@ -52,15 +59,20 @@ sidebarExpand.addEventListener('click', () => { setSidebarCollapsed(false); side
 mobile.addEventListener('change', event => setSidebarCollapsed(event.matches))
 setSidebarCollapsed(mobile.matches)
 
-// The existing DB-authorized delivery row is the only allowed iframe source.
-// Do not hard-code a permission or load a default URL before menu authorization.
-function isDashboardRow(row) {
+// Only menu rows returned by the authorized DB query may supply iframe URLs.
+// Old URLs remain supported for the deployment transition; new names are canonical.
+function dashboardDefinition(row) {
+  const definition = dashboardDefinitions.find(d => d.code === row.menu_code)
+  if (!definition || row.web_enabled_yn !== 'Y') return null
   try {
     const url = new URL(row.web_url)
-    return url.origin === 'https://hrcomp-admin.github.io' &&
-      !url.username && !url.password &&
-      /^\/hrcomp-delivery-pages(?:\/(?:index\.html|delivery\.html)?)?$/.test(url.pathname)
-  } catch { return false }
+    if (url.origin !== 'https://hrcomp-admin.github.io' || url.username || url.password) return null
+    const valid = definition.modules.some(module => {
+      const base = `/hrcomp-${module}-pages`
+      return [base, `${base}/`, `${base}/index.html`, `${base}/${module}.html`].includes(url.pathname)
+    })
+    return valid ? definition : null
+  } catch { return null }
 }
 function dashboardUrl(row) {
   const url = new URL(row.web_url)
@@ -70,7 +82,7 @@ function dashboardUrl(row) {
 function openModule(row) {
   if (!authenticated) { showLogin('로그인 세션이 종료되었습니다.'); return }
   let url
-  try { url = isDashboardRow(row) ? dashboardUrl(row) : new URL(row.web_url) } catch { setStatus('등록된 WEB 주소가 올바르지 않습니다.', true); return }
+  try { url = new URL(row.web_url) } catch { setStatus('등록된 WEB 주소가 올바르지 않습니다.', true); return }
   if (url.protocol !== 'https:') { setStatus('HTTPS 주소만 실행할 수 있습니다.', true); return }
   const tabName = 'hrcomp_erp_' + String(row.menu_code).replace(/[^a-zA-Z0-9_]/g, '_')
   const tab = window.open(url.href, tabName)
@@ -78,24 +90,54 @@ function openModule(row) {
   else setStatus('팝업이 차단되었습니다. 브라우저의 새 탭 허용 설정을 확인하십시오.', true)
 }
 function clearDashboard(message) {
-  dashboardFrame.hidden = true
-  dashboardFrame.removeAttribute('src')
+  for (const frame of frameByKey.values()) {
+    frame.hidden = true
+    frame.removeAttribute('src')
+  }
+  dashboardFrames.hidden = true
+  dashboardFrames.classList.remove('dual')
   dashboardPlaceholder.textContent = message
   dashboardPlaceholder.hidden = false
 }
-function showDashboard() {
-  if (!authenticated || !dashboardRow || dashboardRow.web_enabled_yn !== 'Y') return
-  const url = dashboardUrl(dashboardRow)
-  dashboardPlaceholder.hidden = true
-  dashboardFrame.hidden = false
-  // Preserve the active iframe when the same authorized URL is assigned again.
-  if (dashboardFrame.getAttribute('src') !== url.href) dashboardFrame.src = url.href
-  if (mobile.matches) setSidebarCollapsed(true)
+function renderDashboards() {
+  if (!authenticated) return
+  const count = selectedDashboards.size
+  dashboardFrames.hidden = count === 0
+  dashboardFrames.classList.toggle('dual', count === 2)
+  dashboardPlaceholder.hidden = count > 0
+  if (!count) dashboardPlaceholder.textContent = '접근 가능한 Dashboard가 없습니다.'
+  for (const [key, frame] of frameByKey) {
+    const row = dashboardRows.get(key)
+    const visible = !!row && selectedDashboards.has(key)
+    frame.hidden = !visible
+    if (!row) frame.removeAttribute('src')
+    if (visible) {
+      const url = dashboardUrl(row)
+      // Keep iframe state while switching the selected Dashboard(s).
+      if (frame.getAttribute('src') !== url.href) frame.src = url.href
+    }
+    const choice = dashboardChoices.get(key)
+    if (choice) {
+      choice.checked = visible
+      choice.disabled = visible && count === 1
+      choice.title = choice.disabled ? '최소 한 개의 Dashboard를 표시합니다.' : ''
+    }
+  }
 }
-function setDashboard(row) {
-  dashboardRow = row && row.web_enabled_yn === 'Y' ? row : null
-  if (dashboardRow) showDashboard()
-  else clearDashboard('접근 가능한 Dashboard가 없습니다.')
+function setDashboards(rows) {
+  dashboardRows = rows
+  selectedDashboards = new Set([...selectedDashboards].filter(key => rows.has(key)))
+  if (!selectedDashboards.size && rows.size) {
+    // Preserve the previous portal's default: operation, or management if permitted alone.
+    selectedDashboards.add(rows.has('operation') ? 'operation' : 'management')
+  }
+  renderDashboards()
+}
+function toggleDashboard(key, checked) {
+  if (!authenticated || !dashboardRows.has(key)) return
+  if (checked) selectedDashboards.add(key)
+  else if (selectedDashboards.size > 1) selectedDashboards.delete(key)
+  renderDashboards()
 }
 function emailFallbackEnabled() {
   return new URLSearchParams(location.search).get('login') === 'email'
@@ -103,7 +145,9 @@ function emailFallbackEnabled() {
 function showLogin(message = '') {
   authEpoch += 1
   authenticated = false
-  dashboardRow = null
+  dashboardRows.clear()
+  selectedDashboards.clear()
+  dashboardChoices.clear()
   clearDashboard('Dashboard를 준비하고 있습니다.')
   root.replaceChildren()
   content.hidden = true
@@ -173,9 +217,15 @@ function renderMenus(rows) {
   root.replaceChildren()
   const grouped = new Map()
   const permittedRows = rows.filter(row => row.web_group && row.web_url)
-  const deliveryRow = permittedRows.find(row => isDashboardRow(row) && row.web_enabled_yn === 'Y')
+  const authorizedDashboards = new Map()
+  dashboardChoices.clear()
   for (const row of permittedRows) {
-    if (row === deliveryRow) continue // Dashboard top-level entry replaces the same existing delivery row.
+    const definition = dashboardDefinition(row)
+    if (definition) authorizedDashboards.set(definition.key, row)
+  }
+  for (const row of permittedRows) {
+    // Dashboard entries are rendered separately as embedded view selectors, never popups.
+    if (dashboardDefinitions.some(d => d.code === row.menu_code)) continue
     if (!grouped.has(row.web_group)) grouped.set(row.web_group, [])
     grouped.get(row.web_group).push(row)
   }
@@ -216,8 +266,40 @@ function renderMenus(rows) {
     section.append(list)
     root.append(section)
   }
+  if (authorizedDashboards.size) {
+    const section = document.createElement('details')
+    section.className = 'group dashboard-group'
+    section.open = true
+    const heading = document.createElement('summary')
+    heading.textContent = 'Dashboard'
+    section.append(heading)
+    const list = document.createElement('div')
+    list.className = 'items'
+    for (const definition of dashboardDefinitions) {
+      if (!authorizedDashboards.has(definition.key)) continue
+      const label = document.createElement('label')
+      label.className = 'dashboard-choice'
+      const input = document.createElement('input')
+      input.type = 'checkbox'
+      input.setAttribute('aria-label', definition.label)
+      input.addEventListener('change', () => toggleDashboard(definition.key, input.checked))
+      dashboardChoices.set(definition.key, input)
+      const name = document.createElement('span')
+      name.textContent = definition.label
+      label.append(input, name)
+      list.append(label)
+    }
+    if (authorizedDashboards.size > 1) {
+      const hint = document.createElement('small')
+      hint.className = 'dashboard-choice-hint'
+      hint.textContent = '복수 선택 가능'
+      list.append(hint)
+    }
+    section.append(list)
+    root.append(section)
+  }
   setStatus(rows.length ? '' : '접근 가능한 WEB 업무 메뉴가 없습니다.')
-  setDashboard(deliveryRow)
+  setDashboards(authorizedDashboards)
 }
 
 async function loadPortal() {
