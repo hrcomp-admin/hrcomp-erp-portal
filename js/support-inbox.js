@@ -1,74 +1,9 @@
-// HR COMP company ADMIN request inbox. Read-only until production access cutover.
-// Server-side identity and role checks remain authoritative; never grant access from this UI.
-export function createSupportInbox(getClient) {
-  const $ = id => document.getElementById(id)
-  const button = $('support-inbox-button'), dialog = $('support-inbox-dialog')
-  const message = $('support-inbox-message'), body = $('support-inbox-rows')
-  const reload = $('support-inbox-refresh')
-  const statusLabels = {PENDING:'승인대기', APPROVED:'승인완료', ACTIVE:'진행중', CLOSED:'종료', REJECTED:'거절', REVOKED:'권한회수', EXPIRED:'기간만료', CANCELLED:'취소'}
-  const modeLabels = {READ:'조회', WRITE:'수정·개발'}
-  let epoch = 0, userId = null, loading = false, timer = null
-  const formatDate = value => {
-    if (!value) return '—'
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('ko-KR', {timeZone:'Asia/Seoul'})
-  }
-  const say = (text, error = false) => {
-    message.textContent = text
-    message.classList.toggle('error', error)
-  }
-  function reset() {
-    ++epoch; userId = null; loading = false
-    if (timer !== null) { clearInterval(timer); timer = null }
-    button.hidden = true; button.textContent = '유지보수 요청'; button.classList.remove('has-pending')
-    body.replaceChildren(); say(''); reload.disabled = false
-    if (dialog.open) dialog.close()
-  }
-  async function refresh() {
-    if (!userId || loading) return
-    const ticket = epoch, expectedUser = userId, client = getClient()
-    const current = () => ticket === epoch && expectedUser === userId
-    loading = true; reload.disabled = true
-    try {
-      const {data:{user},error:authError} = await client.auth.getUser()
-      if (!current()) return
-      if (authError || user?.id !== expectedUser) { reset(); return }
-      const {data:rows,error} = await client.rpc('rpc_support_request_query', {p_erp_id:1})
-      if (!current()) return
-      if (error || !Array.isArray(rows)) { console.warn('Support request query:', error?.code || 'invalid response'); throw new Error('REQUEST_QUERY') }
-      // Server returns the requested ERP only; reject unexpected scope rather than rendering it.
-      if (rows.some(row => Number(row.erp_id) !== 1)) throw new Error('REQUEST_SCOPE')
-      body.replaceChildren()
-      for (const row of rows) {
-        const tr = document.createElement('tr')
-        for (const value of [formatDate(row.requested_at),row.requester_name || '—',row.purpose || '—',modeLabels[row.requested_mode] || '—',statusLabels[row.status] || row.status || '—',formatDate(row.expires_at)]) {
-          const td = document.createElement('td'); td.textContent = String(value); tr.append(td)
-        }
-        body.append(tr)
-      }
-      const pending = rows.filter(row => row.status === 'PENDING').length
-      button.textContent = `유지보수 요청 (${pending})`
-      button.classList.toggle('has-pending', pending > 0)
-      say(rows.length ? `승인대기 ${pending}건 · 전체 ${rows.length}건` : '등록된 유지보수 요청이 없습니다.')
-    } catch {
-      if (!current()) return
-      body.replaceChildren(); button.textContent = '유지보수 요청 (조회 오류)'
-      button.classList.remove('has-pending'); say('유지보수 요청 조회에 실패했습니다. 새로고침하거나 DB 연결 상태를 확인하십시오.', true)
-    } finally {
-      if (current()) { loading = false; reload.disabled = false }
-    }
-  }
-  async function start(id, role) {
-    reset()
-    if (role !== 'ADMIN') return
-    userId = id
-    button.hidden = false; button.textContent = '유지보수 요청 (확인 중)'
-    await refresh()
-    if (userId === id && timer === null) timer = setInterval(() => { if (!document.hidden) void refresh() }, 30000)
-  }
-  button.addEventListener('click', () => { if (!userId || button.hidden) return; if (!dialog.open) dialog.showModal(); void refresh() })
-  reload.addEventListener('click', () => void refresh())
-  $('support-inbox-close').addEventListener('click', () => dialog.close())
-  window.addEventListener('focus', () => { if (userId) void refresh() })
-  return {start,reset}
+import {mountSupportApproval} from './support-approval.js?v=20261214-h57'
+export function createSupportInbox(getClient){
+ const button=document.getElementById('support-approval-button'),dialog=document.getElementById('support-approval-dialog'),host=document.getElementById('support-approval-host'),template=document.getElementById('support-approval-template');let uid=null,epoch=0,timer=null,controller=null,loading=false;
+ function close(refresh=true){controller?.dispose();controller=null;if(dialog.open)dialog.close();host.replaceChildren();if(refresh&&uid){void refreshCount();button.focus()}}
+ function reset(){++epoch;uid=null;loading=false;clearInterval(timer);timer=null;close(false);button.hidden=true;button.textContent='유지보수관리'}
+ async function refreshCount(){if(!uid||loading)return;const token=epoch,id=uid;loading=true;try{const c=getClient(),{data,error}=await c.auth.getUser();if(epoch!==token)return;if(error||data?.user?.id!==id){reset();return}const ctx=await c.rpc('rpc_hrcomp_portal_context');if(epoch!==token)return;if(ctx.error||Number(ctx.data?.erp_id)!==1||ctx.data.user_id!==id||ctx.data.user_role!=='ADMIN'){reset();return}const res=await c.rpc('rpc_support_request_query',{p_erp_id:1});if(epoch!==token)return;if(res.error||!Array.isArray(res.data)||res.data.some(r=>Number(r.erp_id)!==1))throw Error('QUERY');const n=res.data.filter(r=>r.status==='PENDING').length;button.textContent=n?`유지보수관리 (${n})`:'유지보수관리';button.hidden=false}catch{if(epoch===token){button.textContent='유지보수관리 (조회 오류)';button.hidden=false}}finally{if(epoch===token)loading=false}}
+ async function start(id,role){reset();if(role!=='ADMIN'||!id)return;uid=id;button.hidden=false;await refreshCount();if(uid===id&&timer===null)timer=setInterval(()=>{if(!document.hidden)void refreshCount()},30000)}
+ button.onclick=()=>{if(!uid||dialog.open)return;host.replaceChildren(template.content.cloneNode(true));dialog.showModal();controller=mountSupportApproval({root:host.firstElementChild,client:getClient(),code:'HRCOMP',expectedCompanyId:1,expectedUserId:uid,onClose:()=>close(),onAuthLost:()=>reset()})};dialog.oncancel=e=>{e.preventDefault();if(!controller?.isBusy())close()};dialog.onclose=()=>{if(!dialog.open&&controller)close()};window.addEventListener('focus',()=>void refreshCount());return {start,reset}
 }

@@ -14,8 +14,8 @@ if (typeof BroadcastChannel !== 'undefined') {
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js'
-import { createSupportInbox } from './support-inbox.js?v=20261214-2'
-import { createAccountPopup } from './account-popup.js?v=20261214-1'
+import { createSupportInbox } from './support-inbox.js?v=20261214-h57'
+import { createAccountPopup } from './account-popup.js?v=20261214-h57'
 
 const root = document.querySelector('#groups')
 const authPanel = document.querySelector('#auth-panel')
@@ -44,10 +44,10 @@ let portalUserId = null
 let portalRole = null
 let menuFingerprint = null
 let menuRefreshBusy = false
-const accountPopup = createAccountPopup(() => client, () => {
-  const tab = window.open(new URL('./password.html?mode=change', location.href).href, 'hrcomp_erp_password_change')
-  if (tab) { openedTabs.set('hrcomp_erp_password_change', tab); tab.focus() }
-  else setStatus('비밀번호 변경 창이 차단되었습니다. 브라우저 팝업 허용 설정을 확인하십시오.', true)
+const accountPopup = createAccountPopup(() => client, async () => {
+  try { await client.auth.signOut(); } catch(error) { console.error('Password sign out:',error) }
+  for(const tab of openedTabs.values()) {try{if(!tab.closed)tab.close()}catch{}}
+  openedTabs.clear();showLogin('비밀번호가 변경되었습니다. 새 비밀번호로 로그인하십시오.')
 })
 // Default portal reads the new ADMIN context. The check route remains read-only.
 const adminMenuCheck = new URLSearchParams(location.search).get('admin-menu') === 'check'
@@ -360,7 +360,7 @@ function applyMenuContext(data,rows,userId) {
   }
   if (roleChanged) {
     accountPopup.reset()
-    void supportInbox.start(userId, data.user_role)
+    void supportInbox.start(userId, adminMenuCheck ? null : data.user_role)
   }
 }
 async function loadPortal() {

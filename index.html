@@ -7,11 +7,11 @@
   <title>HR COMP | WEB ERP</title>
   <link rel="stylesheet" href="./css/portal.css">
   <link rel="stylesheet" href="./css/portal-dashboard.css?v=20261208-1">
-  <link rel="stylesheet" href="./css/support-inbox.css?v=20261214-1">
-  <link rel="stylesheet" href="./css/account-popup.css?v=20261214-1">
+  <link rel="stylesheet" href="./css/support-approval.css?v=20261214-h57">
+  <link rel="stylesheet" href="./css/account-popup.css?v=20261214-h57">
 </head>
 <body>
-<header class="top"><div class="top-inner"><div><h1>HR COMP WEB ERP</h1><p>PC · 모바일 공통 업무 포털</p></div><div class="top-right"><span id="user-label"></span><button id="support-inbox-button" hidden type="button" aria-haspopup="dialog">유지보수 요청</button><button id="password-change-button" hidden type="button" aria-haspopup="dialog">내 계정관리</button><button id="logout-button" hidden type="button">로그아웃</button></div></div></header>
+<header class="top"><div class="top-inner"><div><h1>HR COMP WEB ERP</h1><p>PC · 모바일 공통 업무 포털</p></div><div class="top-right"><span id="user-label"></span><button id="password-change-button" hidden type="button" aria-haspopup="dialog">내 계정관리</button><button id="support-approval-button" hidden type="button" aria-haspopup="dialog">유지보수관리</button><button id="logout-button" hidden type="button">로그아웃</button></div></div></header>
 <main id="portal-main">
   <div id="portal-status" role="status" aria-live="polite"></div>
   <section id="auth-panel"></section>
@@ -34,23 +34,9 @@
     </div>
   </div>
 </main>
-<dialog id="support-inbox-dialog" aria-labelledby="support-inbox-title">
-  <div class="support-inbox-heading"><h2 id="support-inbox-title">유지보수 요청 및 이력</h2><div class="support-inbox-actions"><button type="button" id="support-inbox-refresh">새로고침</button><button type="button" id="support-inbox-close">닫기</button></div></div>
-  <p id="support-inbox-message" role="status" aria-live="polite"></p>
-  <div class="support-inbox-table-wrap"><table><thead><tr><th>요청일시</th><th>요청자</th><th>유지보수 목적</th><th>요청권한</th><th>상태</th><th>허용 만료일시</th></tr></thead><tbody id="support-inbox-rows"></tbody></table></div>
-  <p class="support-inbox-note">현재 회사 ADMIN 조회 검증 단계입니다. 승인·거절 및 작업 시작은 운영 권한 전환 후 연결합니다.</p>
-</dialog>
-<dialog id="account-popup-dialog" aria-labelledby="ap-title">
-  <div class="ap-head"><h2 id="ap-title">내 계정관리</h2><button type="button" id="ap-close">닫기</button></div>
-  <p id="ap-status" role="status" aria-live="polite"></p>
-  <section id="ap-overview" hidden>
-    <dl><dt>ERP</dt><dd>HR COMP ERP</dd><dt>사번</dt><dd id="ap-emp-no"></dd><dt>성명</dt><dd id="ap-emp-name"></dd><dt>접속권한</dt><dd id="ap-role"></dd></dl>
-    <p>ERP 및 접속권한은 조회 전용입니다.</p>
-    <div class="ap-row"><div><strong>업무용 이메일</strong><div id="ap-email"></div><p id="ap-sync-note" hidden>Auth와 사원 이메일이 다릅니다. 회사 관리자에게 확인하십시오.</p><p>이메일 변경은 인증 및 기존 VBA 연계 확인 후 활성화합니다.</p></div><button type="button" disabled>이메일 변경</button></div>
-    <div class="ap-row"><div><strong>비밀번호</strong><p>현재 비밀번호 확인 후 변경합니다.</p></div><button type="button" id="ap-password" disabled>비밀번호 변경</button></div>
-  </section>
-  <div class="ap-actions"><button type="button" id="ap-refresh">계정정보 새로고침</button></div>
-</dialog>
-<script type="module" src="./js/portal.js?v=20261214-admin-menu-live1"></script>
+<dialog id="support-approval-dialog" class="support-page support-popup" aria-labelledby="support-popup-title"><template id="support-approval-template"><div class="support-main"><div class="support-popup-header"><div><h2 id="support-popup-title">유지보수관리</h2><p>회사 ADMIN · 유지보수 승인 및 이력관리</p></div><button id="return-portal" type="button">닫기</button></div><div id="message" role="status" aria-live="polite"></div><p class="transition-note">현재 승인·거절·회수 검증 단계입니다. 운영 접근권한 부여 및 작업 시작은 아직 활성화하지 않습니다.</p><section id="content" hidden><div class="support-heading"><h2 id="company-title"></h2><button id="refresh" type="button">새로고침</button></div><div class="support-card"><h3>유지보수 현황</h3><div id="summary" class="support-summary"></div></div><div class="support-card"><div class="support-heading"><h3>유지보수 요청 및 이력</h3><label>상태 <select id="filter"><option value="OPEN">진행 대상</option><option value="ALL">전체</option><option value="PENDING">승인대기</option><option value="END">종료 및 기타</option></select></label></div><div class="support-table-wrap"><table><thead><tr><th>요청일시</th><th>요청자</th><th>유지보수 목적</th><th>요청권한</th><th>승인권한</th><th>상태</th><th>허용 만료일시</th><th>실행</th></tr></thead><tbody id="rows"></tbody></table></div></div></section>
+<dialog id="detail"><div class="support-heading"><h2>유지보수 상세</h2><button id="detail-close" type="button">닫기</button></div><dl id="fields" class="support-fields"></dl><form id="decision" hidden><h3>유지보수 승인</h3><div class="approval-controls"><div><label for="mode">승인권한</label><select id="mode"><option value="READ">조회</option><option value="WRITE">수정·개발</option></select></div><div><label for="minutes">허용시간 (승인 시점부터)</label><select id="minutes"><option value="30">30분</option><option value="60" selected>1시간</option><option value="120">2시간</option><option value="240">4시간</option></select></div></div><p id="approval-hint" class="approval-hint" role="status"></p><label for="decision-note">거절 사유 (선택)</label><textarea id="decision-note" maxlength="4000" rows="2"></textarea><div class="support-actions"><button type="button" id="reject">거절</button><button type="submit" class="primary">유지보수 승인</button></div></form><form id="revoke-form" hidden><label for="revoke-note">권한 회수 사유 (선택)</label><textarea id="revoke-note" maxlength="4000" rows="2"></textarea><div class="support-actions"><button type="submit">접근권한 회수</button></div></form><div id="audit-section"><h3>유지보수 작업이력</h3><div class="support-table-wrap"><table><thead><tr><th>작업일시</th><th>대상 TABLE</th><th>변경 유형</th><th>ROW KEY</th></tr></thead><tbody id="audit-rows"></tbody></table></div><button id="audit-more" type="button" hidden>이전 작업이력 더 보기</button></div><div id="detail-message" role="status" aria-live="polite"></div></dialog></div></template><div id="support-approval-host"></div></dialog>
+<dialog id="account-popup-dialog" class="login-card password-card account-card" aria-labelledby="account-popup-title"><div id="account-popup-host"></div></dialog>
+<script type="module" src="./js/portal.js?v=20261214-h57"></script>
 </body>
 </html>
