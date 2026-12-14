@@ -14,7 +14,7 @@ if (typeof BroadcastChannel !== 'undefined') {
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js'
-import { createSupportInbox } from './support-inbox.js?v=20261214-h57'
+import { createSupportInbox } from './support-inbox.js?v=20261214-h58'
 import { createAccountPopup } from './account-popup.js?v=20261214-h57'
 
 const root = document.querySelector('#groups')
