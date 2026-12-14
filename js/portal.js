@@ -37,6 +37,8 @@ const workspaceToolbar = document.querySelector('.workspace-toolbar')
 const mobile = window.matchMedia('(max-width: 700px)')
 let client
 let authenticated = false
+// Explicit live menu-check route only. Main portal remains on legacy authorization until cutover.
+const adminMenuCheck = new URLSearchParams(location.search).get('admin-menu') === 'check'
 let dashboardRows = new Map()
 let selectedDashboards = new Set()
 const dashboardChoices = new Map()
@@ -80,6 +82,7 @@ function dashboardUrl(row) {
   return url
 }
 function openModule(row) {
+  if (adminMenuCheck) return;
   if (!authenticated) { showLogin('로그인 세션이 종료되었습니다.'); return }
   let url
   try { url = new URL(row.web_url) } catch { setStatus('등록된 WEB 주소가 올바르지 않습니다.', true); return }
@@ -101,6 +104,7 @@ function clearDashboard(message) {
 }
 function renderDashboards() {
   if (!authenticated) return
+  if (adminMenuCheck) { clearDashboard('신규 ADMIN 메뉴 연계 확인 중 — 업무 실행은 기존 PORTAL을 사용하십시오.'); return; }
   const count = selectedDashboards.size
   dashboardFrames.hidden = count === 0
   dashboardFrames.classList.toggle('dual', count === 2)
@@ -248,7 +252,7 @@ function renderMenus(rows) {
       el.type = 'button'
       const enabled = row.web_enabled_yn === 'Y'
       el.className = enabled ? 'item active' : 'item disabled'
-      el.disabled = !enabled
+      el.disabled = !enabled || adminMenuCheck
       el.setAttribute('aria-label', enabled ? `${row.menu_name} 실행` : `${row.menu_name} 준비 중`)
       const label = document.createElement('span')
       label.className = 'item-label'
@@ -281,6 +285,7 @@ function renderMenus(rows) {
       label.className = 'dashboard-choice'
       const input = document.createElement('input')
       input.type = 'checkbox'
+      if (adminMenuCheck) { input.checked = true; input.disabled = true; }
       input.setAttribute('aria-label', definition.label)
       input.addEventListener('change', () => toggleDashboard(definition.key, input.checked))
       dashboardChoices.set(definition.key, input)
@@ -298,7 +303,7 @@ function renderMenus(rows) {
     section.append(list)
     root.append(section)
   }
-  setStatus(rows.length ? '' : '접근 가능한 WEB 업무 메뉴가 없습니다.')
+  setStatus(adminMenuCheck ? `신규 ADMIN 실제 DB 메뉴 연계 확인 · ${rows.length}개 · 업무 실행은 기존 PORTAL 사용` : (rows.length ? '' : '접근 가능한 WEB 업무 메뉴가 없습니다.'))
   setDashboards(authorizedDashboards)
 }
 
@@ -307,9 +312,23 @@ async function loadPortal() {
   const { data: { user }, error: userError } = await client.auth.getUser()
   if (epoch !== authEpoch) return
   if (userError || !user) { showLogin(); return }
-  const { data, error } = await client.rpc('rpc_web_portal_menu_query')
+  const { data, error } = await client.rpc(adminMenuCheck ? 'rpc_hrcomp_portal_context' : 'rpc_web_portal_menu_query')
   if (epoch !== authEpoch) return
   if (error) throw error
+  if (adminMenuCheck) {
+    if (!data || data.user_id !== user.id || !['ADMIN','USER','VIEWER'].includes(data.user_role) || !Array.isArray(data.modules)) throw new Error('신규 권한체계 확인 실패')
+    authenticated = true
+    authPanel.hidden = true
+    content.hidden = false
+    document.body.classList.add('portal-ready')
+    logoutButton.hidden = false
+    passwordChangeButton.hidden = true
+    userLabel.textContent = [data.emp_no,data.display_name].filter(Boolean).join('-')
+    const codes = {odashboard:'btnTrnCstOrderStatus',mdashboard:'btnDashboard'}
+    const rows = data.modules.filter(m=>m.can_read===true).map((m,i)=>({menu_id:i+1,menu_code:codes[m.module_code]||m.module_code,menu_name:m.module_name,web_group:m.category,web_sort_order:m.display_order,web_url:m.web_url,web_enabled_yn:'Y'}))
+    renderMenus(rows)
+    return
+  }
   authenticated = true
   authPanel.hidden = true
   content.hidden = false
