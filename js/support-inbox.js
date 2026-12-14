@@ -20,7 +20,7 @@ export function createSupportInbox(getClient) {
   function reset() {
     ++epoch; userId = null; loading = false
     if (timer !== null) { clearInterval(timer); timer = null }
-    button.hidden = true; button.textContent = '유지보수 요청'
+    button.hidden = true; button.textContent = '유지보수 요청'; button.classList.remove('has-pending')
     body.replaceChildren(); say(''); reload.disabled = false
     if (dialog.open) dialog.close()
   }
@@ -33,14 +33,9 @@ export function createSupportInbox(getClient) {
       const {data:{user},error:authError} = await client.auth.getUser()
       if (!current()) return
       if (authError || user?.id !== expectedUser) { reset(); return }
-      const {data:account,error:accountError} = await client.rpc('rpc_hrcomp_my_account')
-      if (!current()) return
-      if (accountError || Number(account?.erp_id) !== 1) { reset(); return }
-      if (account.user_role !== 'ADMIN') { reset(); return }
-      button.hidden = false
       const {data:rows,error} = await client.rpc('rpc_support_request_query', {p_erp_id:1})
       if (!current()) return
-      if (error || !Array.isArray(rows)) throw new Error('REQUEST_QUERY')
+      if (error || !Array.isArray(rows)) { console.warn('Support request query:', error?.code || 'invalid response'); throw new Error('REQUEST_QUERY') }
       // Server returns the requested ERP only; reject unexpected scope rather than rendering it.
       if (rows.some(row => Number(row.erp_id) !== 1)) throw new Error('REQUEST_SCOPE')
       body.replaceChildren()
@@ -63,8 +58,11 @@ export function createSupportInbox(getClient) {
       if (current()) { loading = false; reload.disabled = false }
     }
   }
-  async function start(id) {
-    reset(); userId = id
+  async function start(id, role) {
+    reset()
+    if (role !== 'ADMIN') return
+    userId = id
+    button.hidden = false; button.textContent = '유지보수 요청 (확인 중)'
     await refresh()
     if (userId === id && timer === null) timer = setInterval(() => { if (!document.hidden) void refresh() }, 30000)
   }

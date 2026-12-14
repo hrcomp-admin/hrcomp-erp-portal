@@ -14,7 +14,7 @@ if (typeof BroadcastChannel !== 'undefined') {
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js'
-import { createSupportInbox } from './support-inbox.js?v=20261214-1'
+import { createSupportInbox } from './support-inbox.js?v=20261214-2'
 import { createAccountPopup } from './account-popup.js?v=20261214-1'
 
 const root = document.querySelector('#groups')
@@ -41,12 +41,15 @@ let client
 let authenticated = false
 const supportInbox = createSupportInbox(() => client)
 let portalUserId = null
+let portalRole = null
+let menuFingerprint = null
+let menuRefreshBusy = false
 const accountPopup = createAccountPopup(() => client, () => {
   const tab = window.open(new URL('./password.html?mode=change', location.href).href, 'hrcomp_erp_password_change')
   if (tab) { openedTabs.set('hrcomp_erp_password_change', tab); tab.focus() }
   else setStatus('비밀번호 변경 창이 차단되었습니다. 브라우저 팝업 허용 설정을 확인하십시오.', true)
 })
-// Explicit live menu-check route only. Main portal remains on legacy authorization until cutover.
+// Default portal reads the new ADMIN context. The check route remains read-only.
 const adminMenuCheck = new URLSearchParams(location.search).get('admin-menu') === 'check'
 let dashboardRows = new Map()
 let selectedDashboards = new Set()
@@ -159,6 +162,8 @@ function showLogin(message = '') {
   supportInbox.reset()
   accountPopup.reset()
   portalUserId = null
+  portalRole = null
+  menuFingerprint = null
   authEpoch += 1
   authenticated = false
   dashboardRows.clear()
@@ -230,6 +235,8 @@ function showLogin(message = '') {
 }
 
 function renderMenus(rows) {
+  const openGroups = new Set([...root.querySelectorAll("details.group[open]")].map(el => el.querySelector("summary")?.textContent))
+  const hadGroups = root.childElementCount > 0
   root.replaceChildren()
   const grouped = new Map()
   const permittedRows = rows.filter(row => row.web_group && row.web_url)
@@ -253,7 +260,7 @@ function renderMenus(rows) {
   for (const groupName of names) {
     const section = document.createElement('details')
     section.className = 'group'
-    section.open = groupName === names[0]
+    section.open = hadGroups ? openGroups.has(groupName) : groupName === names[0]
     const heading = document.createElement('summary')
     heading.textContent = groupName
     section.append(heading)
@@ -319,54 +326,85 @@ function renderMenus(rows) {
   setDashboards(authorizedDashboards)
 }
 
+function checkedMenuRows(data, userId) {
+  if (!data || Number(data.erp_id) !== 1 || data.user_id !== userId ||
+      !['ADMIN','USER','VIEWER'].includes(data.user_role) || !Array.isArray(data.modules) ||
+      !Array.isArray(data.legacy_pending_menus)) throw new Error('신규 권한체계 확인 실패')
+  const codes = {odashboard:'btnTrnCstOrderStatus',mdashboard:'btnDashboard'}
+  const rows = data.modules.filter(m => m.can_read === true).map((m,i) => ({
+    menu_id:i+1,menu_code:codes[m.module_code]||m.module_code,menu_name:m.module_name,
+    web_group:m.category,web_sort_order:m.display_order,web_url:m.web_url,web_enabled_yn:'Y'
+  }))
+  // Server includes these two legacy menus only while not yet registered in ADMIN.
+  const allowedPending = new Set(['btnMdCompany','btnDeliveryNotePolicy'])
+  for (const row of data.legacy_pending_menus) {
+    if (!allowedPending.has(row.menu_code)) throw new Error('신규 메뉴 연계 범위 오류')
+    rows.push(row)
+  }
+  return rows
+}
+async function getMenuContext(userId) {
+  const {data,error} = await client.rpc('rpc_hrcomp_portal_menu_transition')
+  if (error) throw error
+  return {data,rows:checkedMenuRows(data,userId)}
+}
+function applyMenuContext(data,rows,userId) {
+  const roleChanged = portalRole !== data.user_role || portalUserId !== userId
+  const fingerprint = JSON.stringify(rows)
+  portalUserId = userId
+  portalRole = data.user_role
+  userLabel.textContent = [data.emp_no,data.display_name].filter(Boolean).join('-')
+  if (fingerprint !== menuFingerprint) {
+    renderMenus(rows)
+    menuFingerprint = fingerprint
+  }
+  if (roleChanged) {
+    accountPopup.reset()
+    void supportInbox.start(userId, data.user_role)
+  }
+}
 async function loadPortal() {
-  supportInbox.reset()
-  accountPopup.reset()
-  portalUserId = null
+  supportInbox.reset(); accountPopup.reset()
+  portalUserId = null; portalRole = null; menuFingerprint = null
   const epoch = ++authEpoch
-  const { data: { user }, error: userError } = await client.auth.getUser()
+  const {data:{user},error:userError} = await client.auth.getUser()
   if (epoch !== authEpoch) return
   if (userError || !user) { showLogin(); return }
-  const { data, error } = await client.rpc(adminMenuCheck ? 'rpc_hrcomp_portal_context' : 'rpc_web_portal_menu_query')
+  const {data,rows} = await getMenuContext(user.id)
   if (epoch !== authEpoch) return
-  if (error) throw error
-  if (adminMenuCheck) {
-    if (!data || data.user_id !== user.id || !['ADMIN','USER','VIEWER'].includes(data.user_role) || !Array.isArray(data.modules)) throw new Error('신규 권한체계 확인 실패')
-    authenticated = true
-    authPanel.hidden = true
-    content.hidden = false
-    document.body.classList.add('portal-ready')
-    logoutButton.hidden = false
-    passwordChangeButton.hidden = true
-    userLabel.textContent = [data.emp_no,data.display_name].filter(Boolean).join('-')
-    const codes = {odashboard:'btnTrnCstOrderStatus',mdashboard:'btnDashboard'}
-    const rows = data.modules.filter(m=>m.can_read===true).map((m,i)=>({menu_id:i+1,menu_code:codes[m.module_code]||m.module_code,menu_name:m.module_name,web_group:m.category,web_sort_order:m.display_order,web_url:m.web_url,web_enabled_yn:'Y'}))
-    renderMenus(rows)
-    return
-  }
   authenticated = true
-  authPanel.hidden = true
-  content.hidden = false
+  authPanel.hidden = true; content.hidden = false
   document.body.classList.add('portal-ready')
-  logoutButton.hidden = false
-  passwordChangeButton.hidden = false
-  userLabel.textContent = ''
-  const { data: employee, error: employeeError } = await client
-    .from('md_employee')
-    .select('emp_no, emp_name')
-    .eq('auth_user_id', user.id)
-    .eq('active_yn', 'Y')
-    .maybeSingle()
-  if (epoch !== authEpoch || !authenticated) return
-  if (employeeError) {
-    console.warn('Portal employee label:', employeeError.message)
-  } else if (employee) {
-    userLabel.textContent = [employee.emp_no, employee.emp_name].filter(Boolean).join('-')
-  }
-  renderMenus(data || [])
-  portalUserId = user.id
-  void supportInbox.start(user.id)
+  logoutButton.hidden = false; passwordChangeButton.hidden = false
+  applyMenuContext(data,rows,user.id)
 }
+async function refreshMenuContext() {
+  if (!authenticated || !portalUserId || menuRefreshBusy || document.hidden) return
+  const epoch = authEpoch, expected = portalUserId
+  const current = () => epoch === authEpoch && authenticated && portalUserId === expected
+  menuRefreshBusy = true
+  try {
+    const {data:{user},error} = await client.auth.getUser()
+    if (!current()) return
+    if (error || user?.id !== expected) { showLogin('로그인 세션을 다시 확인하십시오.'); return }
+    const {data,rows} = await getMenuContext(expected)
+    if (!current()) return
+    applyMenuContext(data,rows,expected)
+    if (status.dataset.menuRefreshError === 'Y') { setStatus(''); delete status.dataset.menuRefreshError }
+  } catch(error) {
+    if (!current()) return
+    // Do not retain stale authorized menu after a failed authorization refresh.
+    root.replaceChildren(); dashboardRows.clear(); selectedDashboards.clear(); dashboardChoices.clear()
+    clearDashboard('메뉴 권한을 다시 확인하고 있습니다.')
+    menuFingerprint = null; portalRole = null; supportInbox.reset(); accountPopup.reset()
+    status.dataset.menuRefreshError = 'Y'
+    setStatus('신규 ADMIN 메뉴 조회 실패. 잠시 후 다시 확인하거나 새로고침하십시오.',true)
+    console.error('Portal menu refresh:',error)
+  } finally { menuRefreshBusy = false }
+}
+window.addEventListener('focus', () => void refreshMenuContext())
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshMenuContext() })
+setInterval(() => void refreshMenuContext(), 30000)
 
 passwordChangeButton.addEventListener('click', () => {
   if (!authenticated) { showLogin('로그인이 필요합니다.'); return }
