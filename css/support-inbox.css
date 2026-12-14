@@ -1,0 +1,14 @@
+/* Company ADMIN request inbox: scoped to the new header button and dialog. */
+#support-inbox-button{background:transparent;border:1px solid #a8c0d3;border-radius:6px;color:#fff;font:inherit;padding:7px 10px;white-space:nowrap;cursor:pointer}
+#support-inbox-button.has-pending{background:#fff;color:#123d63;font-weight:700}
+#support-inbox-dialog{width:min(1060px,94vw);max-height:85vh;border:1px solid #c8d8eb;border-radius:10px;padding:22px;color:#123d63;background:#fff;font-size:13px;box-shadow:0 12px 40px #142e4840}
+#support-inbox-dialog::backdrop{background:#0d203750}
+.support-inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #c8d8eb;padding-bottom:12px}
+.support-inbox-heading h2{font-size:19px;margin:0}.support-inbox-actions{display:flex;gap:8px}
+.support-inbox-actions button{background:#fff;color:#123d63;border:1px solid #c8d8eb;border-radius:6px;padding:8px 12px;cursor:pointer;font:inherit}
+.support-inbox-actions button:disabled{opacity:.5;cursor:default}.support-inbox-table-wrap{overflow:auto;max-height:53vh}
+#support-inbox-dialog table{width:100%;border-collapse:collapse;min-width:670px;line-height:1.5}
+#support-inbox-dialog th{background:#e7eef8;text-align:left;position:sticky;top:0}
+#support-inbox-dialog th,#support-inbox-dialog td{padding:10px;border-bottom:1px solid #c8d8eb;vertical-align:top}
+#support-inbox-dialog td:nth-child(3){white-space:pre-wrap;overflow-wrap:anywhere;min-width:180px;max-width:420px}
+#support-inbox-message.error{color:#a52222}.support-inbox-note{color:#526779;margin-bottom:0;line-height:1.6}

@@ -14,6 +14,8 @@ if (typeof BroadcastChannel !== 'undefined') {
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js'
+import { createSupportInbox } from './support-inbox.js?v=20261214-1'
+import { createAccountPopup } from './account-popup.js?v=20261214-1'
 
 const root = document.querySelector('#groups')
 const authPanel = document.querySelector('#auth-panel')
@@ -37,6 +39,13 @@ const workspaceToolbar = document.querySelector('.workspace-toolbar')
 const mobile = window.matchMedia('(max-width: 700px)')
 let client
 let authenticated = false
+const supportInbox = createSupportInbox(() => client)
+let portalUserId = null
+const accountPopup = createAccountPopup(() => client, () => {
+  const tab = window.open(new URL('./password.html?mode=change', location.href).href, 'hrcomp_erp_password_change')
+  if (tab) { openedTabs.set('hrcomp_erp_password_change', tab); tab.focus() }
+  else setStatus('비밀번호 변경 창이 차단되었습니다. 브라우저 팝업 허용 설정을 확인하십시오.', true)
+})
 // Explicit live menu-check route only. Main portal remains on legacy authorization until cutover.
 const adminMenuCheck = new URLSearchParams(location.search).get('admin-menu') === 'check'
 let dashboardRows = new Map()
@@ -147,6 +156,9 @@ function emailFallbackEnabled() {
   return new URLSearchParams(location.search).get('login') === 'email'
 }
 function showLogin(message = '') {
+  supportInbox.reset()
+  accountPopup.reset()
+  portalUserId = null
   authEpoch += 1
   authenticated = false
   dashboardRows.clear()
@@ -308,6 +320,9 @@ function renderMenus(rows) {
 }
 
 async function loadPortal() {
+  supportInbox.reset()
+  accountPopup.reset()
+  portalUserId = null
   const epoch = ++authEpoch
   const { data: { user }, error: userError } = await client.auth.getUser()
   if (epoch !== authEpoch) return
@@ -349,14 +364,13 @@ async function loadPortal() {
     userLabel.textContent = [employee.emp_no, employee.emp_name].filter(Boolean).join('-')
   }
   renderMenus(data || [])
+  portalUserId = user.id
+  void supportInbox.start(user.id)
 }
 
 passwordChangeButton.addEventListener('click', () => {
   if (!authenticated) { showLogin('로그인이 필요합니다.'); return }
-  const url = new URL('./account.html', location.href)
-  const tab = window.open(url.href, 'hrcomp_erp_my_account')
-  if (tab) { openedTabs.set('hrcomp_erp_my_account', tab); tab.focus() }
-  else setStatus('팝업이 차단되었습니다. 브라우저의 새 탭 허용 설정을 확인하십시오.', true)
+  accountPopup.open(portalUserId)
 })
 
 logoutButton.addEventListener('click', async () => {
@@ -387,6 +401,7 @@ async function initialize() {
   })
   client.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') showLogin('로그인 세션이 종료되었습니다.')
+    else if (event === 'USER_UPDATED') accountPopup.reset()
   })
   try { await loadPortal() }
   catch (error) {

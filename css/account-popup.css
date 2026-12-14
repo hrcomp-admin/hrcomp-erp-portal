@@ -1,0 +1,18 @@
+/* HBH-style in-portal account card; scoped so Dashboard and support dialog are unchanged. */
+#account-popup-dialog{box-sizing:border-box;width:min(510px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;margin:auto;padding:24px;background:#fff;color:#203044;overflow:auto;border:1px solid #cbd9e9;border-radius:10px;box-shadow:0 12px 36px #142b4233;font-size:14px}
+#account-popup-dialog::backdrop{background:#142b4266}
+#account-popup-dialog .ap-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #dbe3ec}
+#account-popup-dialog h2{font-size:20px;margin:0;color:#123d63}
+#account-popup-dialog button{font:inherit;font-size:13px;padding:8px 12px;border:1px solid #bdc9d6;border-radius:6px;background:#fff;color:#123d63;cursor:pointer;flex-shrink:0}
+#account-popup-dialog button:disabled{opacity:.5;cursor:not-allowed}
+#account-popup-dialog dl{display:grid;grid-template-columns:105px minmax(0,1fr);gap:10px 12px;margin:0;padding:0 0 12px}
+#account-popup-dialog dt{color:#687789;font-size:13px}
+#account-popup-dialog dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#account-popup-dialog .ap-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 0;border-top:1px solid #dbe3ec}
+#account-popup-dialog .ap-row>div{min-width:0;overflow-wrap:anywhere}
+#account-popup-dialog p{font-size:13px;color:#687789;line-height:1.55;margin:5px 0}
+#account-popup-dialog #ap-email{margin-top:6px;overflow-wrap:anywhere}
+#account-popup-dialog .ap-actions{display:flex;justify-content:flex-end;margin-top:20px}
+#account-popup-dialog #ap-status:empty{display:none}
+#account-popup-dialog #ap-status.error{color:#a52222}
+@media(max-width:600px){#account-popup-dialog{padding:18px}#account-popup-dialog dl{grid-template-columns:82px minmax(0,1fr)}#account-popup-dialog .ap-row{gap:8px}#account-popup-dialog button{padding:8px}}
