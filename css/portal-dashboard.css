@@ -55,3 +55,15 @@ body.portal-ready #portal-status:not(:empty){flex:0 0 auto;margin:0;padding:8px 
  .workspace-toolbar h2{font-size:14px}
  .workspace-toolbar button{font-size:11px;padding:6px}
 }
+
+/* Sidebar hierarchy: category headers and nested module links. */
+#portal-sidebar .groups{gap:6px}
+#portal-sidebar .group{border-bottom:0;padding:0}
+#portal-sidebar .group summary{background:#eaf0f6;color:#123d63;font-weight:700;padding:10px 9px}
+#portal-sidebar .group[open] summary{background:#dfe9f4}
+#portal-sidebar .group summary:hover{background:#d5e3f1}
+#portal-sidebar .group summary::after{color:#123d63}
+#portal-sidebar .group summary:focus-visible{outline:2px solid #80afd9;outline-offset:1px}
+#portal-sidebar .items{margin:5px 0 3px 9px;padding:0 0 0 8px;border-left:2px solid #c4d3e3;gap:2px}
+#portal-sidebar .item,#portal-sidebar .dashboard-choice{font-weight:400;background:#fff}
+#portal-sidebar .item.active:hover,#portal-sidebar .item.active:focus-visible,#portal-sidebar .dashboard-choice:hover{background:#e7f0fa}
