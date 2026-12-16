@@ -21,6 +21,7 @@ const root = document.querySelector('#groups')
 const authPanel = document.querySelector('#auth-panel')
 const status = document.querySelector('#portal-status')
 const logoutButton = document.querySelector('#logout-button')
+const operationGuideButton = document.querySelector('#operation-guide-button')
 const passwordChangeButton = document.querySelector('#password-change-button')
 const userLabel = document.querySelector('#user-label')
 const openedTabs = new Map()
@@ -175,6 +176,7 @@ function showLogin(message = '') {
   document.body.classList.remove('portal-ready')
   logoutButton.hidden = true
   passwordChangeButton.hidden = true
+  operationGuideButton.hidden = true
   userLabel.textContent = ''
   authPanel.hidden = false
   authPanel.innerHTML = `
@@ -353,6 +355,7 @@ function applyMenuContext(data,rows,userId) {
   const fingerprint = JSON.stringify(rows)
   portalUserId = userId
   portalRole = data.user_role
+  operationGuideButton.hidden = adminMenuCheck
   userLabel.textContent = [data.emp_no,data.display_name].filter(Boolean).join('-')
   if (fingerprint !== menuFingerprint) {
     renderMenus(rows)
@@ -366,6 +369,7 @@ function applyMenuContext(data,rows,userId) {
 async function loadPortal() {
   supportInbox.reset(); accountPopup.reset()
   portalUserId = null; portalRole = null; menuFingerprint = null
+  operationGuideButton.hidden = true
   const epoch = ++authEpoch
   const {data:{user},error:userError} = await client.auth.getUser()
   if (epoch !== authEpoch) return
@@ -397,6 +401,7 @@ async function refreshMenuContext() {
     root.replaceChildren(); dashboardRows.clear(); selectedDashboards.clear(); dashboardChoices.clear()
     clearDashboard('메뉴 권한을 다시 확인하고 있습니다.')
     menuFingerprint = null; portalRole = null; supportInbox.reset(); accountPopup.reset()
+    operationGuideButton.hidden = true
     status.dataset.menuRefreshError = 'Y'
     setStatus('신규 ADMIN 메뉴 조회 실패. 잠시 후 다시 확인하거나 새로고침하십시오.',true)
     console.error('Portal menu refresh:',error)
@@ -405,6 +410,16 @@ async function refreshMenuContext() {
 window.addEventListener('focus', () => void refreshMenuContext())
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshMenuContext() })
 setInterval(() => void refreshMenuContext(), 30000)
+
+operationGuideButton.addEventListener('click', () => {
+  if (!authenticated || !portalRole || adminMenuCheck) return
+  const name = 'hrcomp_erp_operation_guide'
+  const existing = openedTabs.get(name)
+  if (existing && !existing.closed) { existing.focus(); return }
+  const tab = window.open(new URL('./operation-guide.html', location.href).href, name)
+  if (tab) { openedTabs.set(name, tab); tab.focus(); setStatus('') }
+  else setStatus('팝업이 차단되었습니다. 브라우저의 새 탭 허용 설정을 확인하십시오.', true)
+})
 
 passwordChangeButton.addEventListener('click', () => {
   if (!authenticated) { showLogin('로그인이 필요합니다.'); return }
