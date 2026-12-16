@@ -250,7 +250,7 @@ function renderMenus(rows) {
   }
   for (const row of permittedRows) {
     // Dashboard entries are rendered separately as embedded view selectors, never popups.
-    if (dashboardDefinitions.some(d => d.code === row.menu_code)) continue
+    if (['todo', 'btnTodo'].includes(row.menu_code) || dashboardDefinitions.some(d => d.code === row.menu_code)) continue
     if (!grouped.has(row.web_group)) grouped.set(row.web_group, [])
     grouped.get(row.web_group).push(row)
   }
