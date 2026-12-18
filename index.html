@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123d63">
-  <title>HR COMP | WEB ERP</title><link rel="icon" type="image/x-icon" href="./favicon.ico?v=hr20261214"><link rel="icon" type="image/svg+xml" href="./favicon.svg?v=hr20261214">
+  <title>HR COMP ERP</title><link rel="icon" type="image/x-icon" href="./favicon.ico?v=hr20261214"><link rel="icon" type="image/svg+xml" href="./favicon.svg?v=hr20261214">
   <link rel="stylesheet" href="./css/portal.css">
   <link rel="stylesheet" href="./css/portal-dashboard.css?v=20261208-1">
   <link rel="stylesheet" href="./css/support-approval.css?v=20261214-h57">
@@ -14,10 +14,12 @@
     .top-right #operation-guide-button:hover{text-decoration:underline}
     .top-right #operation-guide-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     @media(max-width:700px){.top-right #operation-guide-button{font-size:12px}}
+    body.portal-ready .portal-brand{display:none}
+    body.portal-ready .top-right{margin-left:auto}
   </style>
 </head>
 <body>
-<header class="top"><div class="top-inner"><div><h1>HR COMP WEB ERP</h1><p>PC · 모바일 공통 업무 포털</p></div><div class="top-right"><span id="user-label"></span><button id="operation-guide-button" hidden type="button">ERP 운영가이드</button><button id="password-change-button" hidden type="button" aria-haspopup="dialog">내 계정관리</button><button id="support-approval-button" hidden type="button" aria-haspopup="dialog">유지보수관리</button><button id="logout-button" hidden type="button">로그아웃</button></div></div></header>
+<header class="top"><div class="top-inner"><div class="portal-brand"><h1>HR COMP ERP</h1><p>PC · 모바일 공통 업무 포털</p></div><div class="top-right"><span id="user-label"></span><button id="operation-guide-button" hidden type="button">ERP 운영가이드</button><button id="password-change-button" hidden type="button" aria-haspopup="dialog">내 계정관리</button><button id="support-approval-button" hidden type="button" aria-haspopup="dialog">유지보수관리</button><button id="logout-button" hidden type="button">로그아웃</button></div></div></header>
 <main id="portal-main">
   <div id="portal-status" role="status" aria-live="polite"></div>
   <section id="auth-panel"></section>
