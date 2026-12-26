@@ -29,8 +29,8 @@ const content = document.querySelector('#portal-content')
 const workspace = document.querySelector('.portal-workspace')
 const dashboardFrames = document.querySelector('#dashboard-frames')
 const dashboardDefinitions = [
-  { key: 'operation', code: 'btnTrnCstOrderStatus', label: '업무 Dashboard', modules: ['odashboard', 'delivery', 'sdashboard'] },
-  { key: 'management', code: 'btnDashboard', label: '경영 Dashboard', modules: ['mdashboard', 'dashboard'] },
+  { key: 'operation', code: 'odashboard', label: '업무 Dashboard', modules: ['odashboard', 'delivery', 'sdashboard'] },
+  { key: 'management', code: 'mdashboard', label: '경영 Dashboard', modules: ['mdashboard', 'dashboard'] },
 ]
 const frameByKey = new Map(dashboardDefinitions.map(d => [d.key, document.querySelector(`#dashboard-${d.key}-frame`)]))
 const dashboardPlaceholder = document.querySelector('#dashboard-placeholder')
@@ -250,7 +250,7 @@ function renderMenus(rows) {
   }
   for (const row of permittedRows) {
     // Dashboard entries are rendered separately as embedded view selectors, never popups.
-    if (['todo', 'btnTodo'].includes(row.menu_code) || dashboardDefinitions.some(d => d.code === row.menu_code)) continue
+    if (row.menu_code === 'todo' || dashboardDefinitions.some(d => d.code === row.menu_code)) continue
     if (!grouped.has(row.web_group)) grouped.set(row.web_group, [])
     grouped.get(row.web_group).push(row)
   }
@@ -330,23 +330,15 @@ function renderMenus(rows) {
 
 function checkedMenuRows(data, userId) {
   if (!data || Number(data.erp_id) !== 1 || data.user_id !== userId ||
-      !['ADMIN','USER','VIEWER'].includes(data.user_role) || !Array.isArray(data.modules) ||
-      !Array.isArray(data.legacy_pending_menus)) throw new Error('신규 권한체계 확인 실패')
-  const codes = {odashboard:'btnTrnCstOrderStatus',mdashboard:'btnDashboard'}
-  const rows = data.modules.filter(m => m.can_read === true).map((m,i) => ({
-    menu_id:i+1,menu_code:codes[m.module_code]||m.module_code,menu_name:m.module_name,
+      !['ADMIN','USER','VIEWER'].includes(data.user_role) || !Array.isArray(data.modules))
+    throw new Error('업무 권한체계 확인 실패')
+  return data.modules.filter(m => m && m.can_read === true).map((m,i) => ({
+    menu_id:i+1,menu_code:m.module_code,menu_name:m.module_name,
     web_group:m.category,web_sort_order:m.display_order,web_url:m.web_url,web_enabled_yn:'Y'
   }))
-  // Server includes these two legacy menus only while not yet registered in ADMIN.
-  const allowedPending = new Set(['btnMdCompany','btnDeliveryNotePolicy'])
-  for (const row of data.legacy_pending_menus) {
-    if (!allowedPending.has(row.menu_code)) throw new Error('신규 메뉴 연계 범위 오류')
-    rows.push(row)
-  }
-  return rows
 }
 async function getMenuContext(userId) {
-  const {data,error} = await client.rpc('rpc_hrcomp_portal_menu_transition')
+  const {data,error} = await client.rpc('rpc_hrcomp_portal_context')
   if (error) throw error
   return {data,rows:checkedMenuRows(data,userId)}
 }
@@ -463,3 +455,4 @@ async function initialize() {
   }
 }
 initialize()
+
