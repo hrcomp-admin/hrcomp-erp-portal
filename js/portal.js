@@ -89,6 +89,16 @@ function dashboardDefinition(row) {
     return valid ? definition : null
   } catch { return null }
 }
+// Independent inventory board: authorized DB row only; never embedded in an iframe.
+function isStockboardRow(row) {
+  if (row.menu_code !== 'stockboard' || row.web_enabled_yn !== 'Y') return false
+  try {
+    const url = new URL(row.web_url)
+    const base = '/hrcomp-stockboard-pages'
+    return url.origin === 'https://hrcomp-admin.github.io' && !url.username && !url.password &&
+      [base, base + '/', base + '/index.html', base + '/stockboard.html'].includes(url.pathname)
+  } catch { return false }
+}
 function dashboardUrl(row) {
   const url = new URL(row.web_url)
   url.searchParams.set('_portal_v', dashboardLoadVersion)
@@ -243,14 +253,15 @@ function renderMenus(rows) {
   const grouped = new Map()
   const permittedRows = rows.filter(row => row.web_group && row.web_url)
   const authorizedDashboards = new Map()
+  const stockboardRow = permittedRows.find(isStockboardRow)
   dashboardChoices.clear()
   for (const row of permittedRows) {
     const definition = dashboardDefinition(row)
     if (definition) authorizedDashboards.set(definition.key, row)
   }
   for (const row of permittedRows) {
-    // Dashboard entries are rendered separately as embedded view selectors, never popups.
-    if (row.menu_code === 'todo' || dashboardDefinitions.some(d => d.code === row.menu_code)) continue
+    // Dashboard entries are rendered separately; stockboard opens an independent window.
+    if (row.menu_code === 'todo' || row.menu_code === 'stockboard' || dashboardDefinitions.some(d => d.code === row.menu_code)) continue
     if (!grouped.has(row.web_group)) grouped.set(row.web_group, [])
     grouped.get(row.web_group).push(row)
   }
@@ -291,7 +302,7 @@ function renderMenus(rows) {
     section.append(list)
     root.append(section)
   }
-  if (authorizedDashboards.size) {
+  if (authorizedDashboards.size || stockboardRow) {
     const section = document.createElement('details')
     section.className = 'group dashboard-group'
     section.open = true
@@ -321,11 +332,32 @@ function renderMenus(rows) {
       hint.textContent = '복수 선택 가능'
       list.append(hint)
     }
+    if (stockboardRow) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'item active'
+      button.disabled = adminMenuCheck
+      button.setAttribute('aria-label', '재고현황판 독립 창 실행')
+      const label = document.createElement('span')
+      label.className = 'item-label'
+      label.textContent = '재고현황판'
+      const state = document.createElement('span')
+      state.className = 'status'
+      state.textContent = '↗'
+      button.append(label, state)
+      button.addEventListener('click', () => {
+        openModule(stockboardRow)
+        if (mobile.matches) setSidebarCollapsed(true)
+      })
+      list.append(button)
+    }
     section.append(list)
     root.append(section)
   }
   setStatus(adminMenuCheck ? `신규 ADMIN 실제 DB 메뉴 연계 확인 · ${rows.length}개 · 업무 실행은 기존 PORTAL 사용` : (rows.length ? '' : '접근 가능한 WEB 업무 메뉴가 없습니다.'))
   setDashboards(authorizedDashboards)
+  if (stockboardRow && !authorizedDashboards.size && !adminMenuCheck)
+    dashboardPlaceholder.textContent = '왼쪽 Dashboard 메뉴에서 재고현황판을 실행하십시오.'
 }
 
 function checkedMenuRows(data, userId) {
